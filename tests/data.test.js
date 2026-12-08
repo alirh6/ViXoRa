@@ -17,15 +17,22 @@ describe('core/storage/db-client (localStorage only)', async () => {
     assert.equal(db.isRemoteEnabled(), false);
   });
 
-  test('seeds users into localStorage on first read', async () => {
+  test('creates an empty users table on first read', async () => {
     await db.ensureDatabaseReady();
 
     const raw = JSON.parse(globalThis.localStorage.getItem('ViXoRa:users'));
     assert.ok(Array.isArray(raw.users), 'users array must exist in localStorage');
-    assert.ok(raw.users.length >= 2, 'seed users must be present');
+    assert.equal(raw.users.length, 0, 'no seed users — first run starts empty');
 
-    const users = await db.getAllUsers();
-    assert.ok(users.find((user) => user.username === 'alirh'));
+    // کاربر نمونه برای تست‌های بعدی
+    await db.createUser({
+      username: 'alirh',
+      name: 'ali',
+      email: 'ali@gmail.com',
+      password: 'ali12345',
+      role: 'admin',
+      plan: 'pro',
+    });
   });
 
   test('normalizeUserRecord fills every missing field', () => {
@@ -34,7 +41,10 @@ describe('core/storage/db-client (localStorage only)', async () => {
     assert.equal(normalized.username, 'test');
     assert.equal(normalized.role, 'user');
     assert.equal(normalized.plan, 'plus');
-    assert.deepEqual(normalized.tools, { notes: [], todos: [], customerInfo: [] });
+    assert.deepEqual(
+      normalized.tools,
+      { notes: [], todos: [], customerInfo: [], music: [], invoices: [] }
+    );
     assert.ok(normalized.id, 'id must be generated');
     assert.ok(normalized.createdAt, 'createdAt must be generated');
     assert.equal(normalized.profileIsComplete, false);
@@ -102,20 +112,21 @@ describe('core/storage/db-client (localStorage only)', async () => {
   });
 
   test('returned objects are clones (no state leakage)', async () => {
-    const first = await db.getUserById('1');
+    const seeded = await db.findUserByUsername('alirh');
+    const first = await db.getUserById(seeded.id);
     first.name = 'HACKED';
 
-    const second = await db.getUserById('1');
+    const second = await db.getUserById(seeded.id);
     assert.notEqual(second.name, 'HACKED');
   });
 
-  test('resetDatabase restores seed', async () => {
+  test('resetDatabase wipes data and starts fresh', async () => {
     await db.createUser({ username: 'to-be-wiped', email: 'wipe@vixora.dev', password: '123456' });
     await db.resetDatabase();
 
     const users = await db.getAllUsers();
     assert.equal(users.find((user) => user.username === 'to-be-wiped'), undefined);
-    assert.ok(users.find((user) => user.username === 'alirh'));
+    assert.equal(users.length, 0, 'after reset the table is empty again');
   });
 });
 
@@ -160,7 +171,10 @@ describe('core/services/auth-service', async () => {
     });
 
     assert.equal(result.success, true, result.message);
-    assert.deepEqual(Object.keys(result.user.tools).sort(), ['customerInfo', 'notes', 'todos']);
+    assert.deepEqual(
+      Object.keys(result.user.tools).sort(),
+      ['customerInfo', 'invoices', 'music', 'notes', 'todos']
+    );
     assert.equal(result.user.password, undefined, 'password must never leave the service');
 
     assert.equal(getAppState().auth.status, 'authenticated');

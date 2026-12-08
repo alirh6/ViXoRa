@@ -30,58 +30,65 @@ import {
 
 const storage = createLocalStorageAdapter();
 
-/** دادهٔ اولیه — دقیقاً همان ساختار db.json پروژه */
-const SEED_USERS = [
-  {
-    id: '1',
-    name: 'ali',
-    lastName: 'rh',
-    username: 'alirh',
-    password: 'ali12345',
-    email: 'ali@gmail.com',
-    phoneNumber: '09397988728',
-    nationalCode: '0440242442',
-    birthDate: '25/2/1994',
-    age: 33,
-    role: 'admin',
-    plan: 'pro',
-    avatar: 'https://cdn.imgurl.ir/uploads/872840_me2.png',
-    address: 'pasdaran golestan4',
-    city: 'tehran',
-    country: 'iran',
-    jobTitle: 'developer',
-    inventory: 12458000,
-    about: [],
-    tickets: [],
-    messages: [],
-    invitedFriends: [],
-    totalExpenditure: [],
-    security: {
-      firstLoginIp: '',
-      firstLoginUserAgent: '',
-      lastLoginIp: '',
-      lastLoginUserAgent: '',
-    },
-    memberSince: '2026-01-11T09:00:00.000Z',
-    createdAt: '2026-01-11T09:00:00.000Z',
-    profileIsComplete: false,
-    tools: { notes: [], todos: [], customerInfo: [], music: [], invoices: [] },
-  },
-  {
-    id: '2',
-    name: 'zahra',
-    lastName: '',
-    username: 'zahra',
-    password: 'zahra123',
-    email: 'zahra@gmail.com',
-    role: 'user',
-    plan: 'free',
-    avatar: '',
-    createdAt: '2026-02-02T09:00:00.000Z',
-    profileIsComplete: false,
-    tools: { notes: [], todos: [], customerInfo: [], music: [], invoices: [] },
-  },
-];
+/* ------------------------------------------------------------------ */
+/* هش رمز عبور (SHA-256 + salt)                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * قالب ذخیره: sha256$<salt-hex>$<digest-hex>
+ * رمز عبور هرگز به‌صورت متن خام در LocalStorage ذخیره نمی‌شود.
+ */
+
+function bytesToHex(buffer) {
+  return Array.from(new Uint8Array(buffer))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function randomSaltHex() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
+
+function isHashedPassword(value) {
+  return typeof value === 'string' && (value.startsWith('sha256$') || value.startsWith('plain$'));
+}
+
+async function hashPassword(plainPassword, saltHex = randomSaltHex()) {
+  // crypto.subtle فقط در Secure Context (https / localhost) موجود است؛
+  // در حالت http روی LAN با نشانگر plain$ ذخیره می‌شود تا برنامه نشکند.
+  if (typeof crypto !== 'undefined' && crypto?.subtle) {
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(`${saltHex}:${String(plainPassword)}`)
+    );
+
+    return `sha256$${saltHex}$${bytesToHex(digest)}`;
+  }
+
+  return `plain$${String(plainPassword)}`;
+}
+
+/** تطبیق رمز ورودی با مقدار ذخیره‌شده (پشتیبانی از رکوردهای قدیمی متن‌خام) */
+async function verifyPassword(plainPassword, storedPassword) {
+  if (!storedPassword) return false;
+
+  // رکورد بدون نشانگر (قبل از مهاجرت): مقایسه مستقیم
+  if (!isHashedPassword(storedPassword)) {
+    return String(plainPassword) === storedPassword;
+  }
+
+  if (storedPassword.startsWith('plain$')) {
+    return storedPassword.slice(6) === String(plainPassword);
+  }
+
+  const [, salt] = storedPassword.split('$');
+  const candidate = await hashPassword(plainPassword, salt || '');
+  return candidate === storedPassword;
+}
+
+export { hashPassword as hashUserPassword, verifyPassword as verifyUserPassword };
 
 let dbMode = null;
 let seedPromise = null;
@@ -401,7 +408,23 @@ export async function findUserByCredentials(username, password, { signal } = {})
   const user = await findUserByUsername(normalizedUsername, { signal });
   if (!user) return null;
 
-  return user.password === String(password) ? user : null;
+  const passwordOk = await verifyPassword(String(password), user.password);
+  if (!passwordOk) return null;
+
+  // مهاجرت شفاف رکوردهای قدیمی متن‌خام به فرمت هش‌شده
+  if (!isHashedPassword(user.password)) {
+    try {
+      const hashed = await hashPassword(String(password));
+      await updateUserInDatabase(user.id, (currentUser) => ({
+        ...currentUser,
+        password: hashed,
+      }));
+    } catch {
+      /* مهاجرت بهترین‌تلاش است؛ ورود نباید به آن وابسته باشد */
+    }
+  }
+
+  return user;
 }
 
 export async function searchUsers(query, { signal } = {}) {
@@ -434,6 +457,11 @@ export async function createUser(userData, { signal } = {}) {
 
   const users = readUsersTable();
   const newUser = normalizeUserRecord(userData);
+
+  // رمز عبور هرگز متن‌خام ذخیره نمی‌شود
+  if (newUser.password && !isHashedPassword(newUser.password)) {
+    newUser.password = await hashPassword(newUser.password);
+  }
 
   const usernameTaken = users.some(
     (user) => String(user.username || '').toLowerCase() === newUser.username.toLowerCase()

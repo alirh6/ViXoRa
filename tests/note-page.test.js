@@ -44,8 +44,14 @@ before(async () => {
 
   MODULES.appState.initializeAppState();
 
-  const result = await MODULES.auth.login('alirh', 'ali12345');
-  assert.equal(result.success, true, `seed login failed: ${result.message}`);
+  // دیتابیس اولین بار خالی است؛ کاربر تست همین‌جا ساخته و لاگین می‌شود
+  const result = await MODULES.auth.register({
+    name: 'ali',
+    username: 'alirh',
+    email: 'alirh@vixora.dev',
+    password: 'ali12345',
+  });
+  assert.equal(result.success, true, `test user registration failed: ${result.message}`);
 });
 
 beforeEach(async () => {
@@ -405,19 +411,31 @@ describe('pages/tools/note — منطق خالص', () => {
   });
 
   test('buildCalendarMatrix تقویم شنبه‌شروع با روزهای ماه درست می‌سازد', () => {
-    const matrix = buildCalendarMatrix(
-      [createEmptyNote({ id: 'a', dueAt: '2026-09-07T09:00:00.000Z' })],
-      new Date('2026-09-07T09:00:00.000Z')
-    );
+    // مستقل از ساعت واقعی: ماه جاری خود سیستم به‌عنوان مرجع
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const dueDay = Math.min(3, daysInMonth);
+    const dueAt = new Date(year, month, dueDay, 9, 0, 0).toISOString();
 
-    assert.equal(matrix.daysInMonth, 30, 'شهریور ۱۴۰۵ / سپتامبر ۲۰۲۶ سی روز است');
+    const matrix = buildCalendarMatrix([createEmptyNote({ id: 'a', dueAt })], now);
+
+    assert.equal(matrix.daysInMonth, daysInMonth, 'تعداد روزهای ماه درست است');
     assert.equal(matrix.cells.length % 7, 0, 'خانه‌ها باید مضرب هفت باشند');
 
     const today = matrix.cells.find((cell) => cell.isToday);
     assert.ok(today, 'خانهٔ امروز باید علامت‌گذاری شود');
+    assert.equal(today.day, now.getDate());
 
     const withNote = matrix.cells.filter((cell) => cell.notes.length > 0);
-    assert.ok(withNote.length >= 1, 'یادداشت باید در خانهٔ سررسیدش باشد');
+    assert.equal(withNote.length, 1, 'یادداشت باید فقط در خانهٔ سررسیدش باشد');
+    assert.equal(withNote[0].day, dueDay);
+
+    // در ماه دیگری هیچ خانه‌ای «امروز» علامت نمی‌خورد
+    const otherMonth = new Date(year, month === 0 ? 11 : month - 1, 15);
+    const otherMatrix = buildCalendarMatrix([], otherMonth);
+    assert.equal(otherMatrix.cells.some((cell) => cell.isToday), false);
   });
 
   test('getNoteStats آمار کلی و paginate صفحه‌بندی را درست حساب می‌کند', () => {

@@ -16,6 +16,7 @@
  */
 
 import { injectScopedCss } from '../../utilities/css-scope.js';
+import { escapeHtml } from '../../utilities/dom-utils.js';
 import { interceptNavigationClicks } from './link-interceptor.js';
 
 /* ------------------------------------------------------------------ */
@@ -275,7 +276,7 @@ export function createRouter({
           render: () => `
             <div class="router-not-found" style="text-align:center;padding:4rem 1rem;">
               <h1>۴۰۴ — صفحه یافت نشد</h1>
-              <p>مسیر «${normalized}» در این برنامه تعریف نشده است.</p>
+              <p>مسیر «${escapeHtml(normalized)}» در این برنامه تعریف نشده است.</p>
               <a href="/" style="display:inline-block;margin-top:1rem;color:#3b82f6;">بازگشت به صفحه اصلی</a>
             </div>
           `,

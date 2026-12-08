@@ -12,7 +12,7 @@ const SETTINGS_KEY = 'ViXoRa:settings';
 const LAYOUT_TOOLS = [
   { key: 'note', icon: '📝', href: '/tools/note', future: false },
   { key: 'customerInfo', icon: '👥', href: '/tools/customerInfo', future: false },
-  { key: 'bankLoans', icon: '🏦', href: '/tools/bankLoans', future: false },
+  { key: 'bankLoans', icon: '🏦', href: '/tools/invoices', future: false },
   { key: 'music', icon: '🎵', href: '#', future: true },
   { key: 'vault', icon: '🔐', href: '#', future: true },
   { key: 'chat', icon: '💬', href: '#', future: true },

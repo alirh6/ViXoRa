@@ -6,6 +6,7 @@ import { t, setLang, getLang, getDir, onLangChange, applyLangToDom, LANGUAGES, L
 import { createHomeFx, createKonami } from './fx/homeFx.js';
 import { createHomeFilm } from './fx/homeFilm.js';
 import { createModal } from '../../utilities/modal.js';
+import { escapeHtml } from '../../utilities/dom-utils.js';
 import { GAMES, gameById, gameTitle, gameDesc, getBest, pnum } from '../tools/entertainment/arcade.js';
 import { createLocalStorageAdapter } from '../../utilities/storage.js';
 
@@ -15,7 +16,7 @@ const SETTINGS_KEY = 'ViXoRa:settings';
 const TOOLS = [
   { key: 'note', icon: '📝', href: '/tools/note', future: false },
   { key: 'customerInfo', icon: '👥', href: '/tools/customerInfo', future: false },
-  { key: 'bankLoans', icon: '🏦', href: '/tools/bankLoans', future: false },
+  { key: 'bankLoans', icon: '🏦', href: '/tools/invoices', future: false },
   { key: 'music', icon: '🎵', href: '#', future: true },
   { key: 'vault', icon: '🔐', href: '#', future: true },
   { key: 'chat', icon: '💬', href: '#', future: true },
@@ -103,7 +104,9 @@ export function createHomePage(ctx) {
         </a>`;
     }).join('');
 
-    const greeting = user ? `${t('hero.welcomeBack')}, ${user.name || user.username} 👋` : t('hero.badge');
+    const greeting = user
+      ? `${t('hero.welcomeBack')}, ${escapeHtml(user.name || user.username)} 👋`
+      : t('hero.badge');
 
     const homeGameIds = readHomeGames();
     const homeGamesHtml = homeGameIds.map((id, slot) => {

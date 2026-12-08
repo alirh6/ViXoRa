@@ -96,22 +96,24 @@ export function createStore({
     const keys = Array.isArray(path) ? path : String(path).split('.');
 
     return setState((current) => {
-      let cursor = current;
+      // ست‌کنندهٔ غیرقابل‌تغییر (immutable): از برگ به ریشه، هر سطح یک کپی جدید می‌گیرد
+      function setDeep(node, keyIndex) {
+        if (keyIndex === keys.length - 1) {
+          return Array.isArray(node) ? [...node] : { ...node, [keys[keyIndex]]: value };
+        }
 
-      for (const key of keys.slice(0, -1)) {
-        const nextValue =
-          cursor && typeof cursor[key] === 'object' && cursor[key] !== null ? cursor[key] : {};
+        const key = keys[keyIndex];
+        const child =
+          node && typeof node[key] === 'object' && node[key] !== null
+            ? node[key]
+            : (Number.isInteger(Number(keys[keyIndex + 1])) ? [] : {});
 
-        cursor = cursor === current ? { ...current } : { ...cursor };
-        cursor[key] = nextValue;
-        cursor = cursor[key];
+        const nextChild = setDeep(child, keyIndex + 1);
+
+        return Array.isArray(node) ? [...node] : { ...node, [key]: nextChild };
       }
 
-      const lastKey = keys[keys.length - 1];
-      const shallow = cursor === current ? { ...current } : cursor;
-      shallow[lastKey] = value;
-
-      return shallow;
+      return setDeep(current, 0);
     });
   }
 

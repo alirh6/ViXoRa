@@ -297,7 +297,13 @@ describe('utilities/tool-page data controller (end-to-end on localStorage)', asy
 
   before(async () => {
     initializeAppState();
-    await auth.login('alirh', 'ali12345');
+    // دیتابیس اولین بار خالی است؛ کاربر تست همین‌جا ساخته می‌شود (register خودش لاگین می‌کند)
+    await auth.register({
+      name: 'ali',
+      username: 'alirh',
+      email: 'alirh@vixora.dev',
+      password: 'ali12345',
+    });
   });
 
   test('load → create → update → remove keeps UI state in sync', async () => {

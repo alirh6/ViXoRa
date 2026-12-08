@@ -321,7 +321,18 @@ export function advanceReminder(reminder, now = new Date()) {
   ].slice(0, 30);
 
   if (reminder.repeat && reminder.repeat !== 'none') {
-    const nextAt = addInterval(reminder.nextAt || reminder.at, reminder.repeat);
+    let nextAt = addInterval(reminder.nextAt || reminder.at, reminder.repeat);
+
+    // جبران عقب‌افتادگی: اگر زمان بعدی هنوز در گذشته است (برنامه چند روز بسته بوده)،
+    // مستقیم تا اولین زمان آینده جلو می‌رویم تا یادآور پشت‌سرهم اسپم نشود.
+    const step = REPEAT_UNITS[reminder.repeat] || 0;
+    if (nextAt && step > 0) {
+      let guard = 0;
+      while (new Date(nextAt).getTime() <= now.getTime() && guard < 1000) {
+        nextAt = addInterval(nextAt, reminder.repeat);
+        guard += 1;
+      }
+    }
 
     return {
       ...reminder,

@@ -28,7 +28,16 @@ export function setupDom({ url = 'http://localhost:5173/tools/dashboard' } = {})
   globalThis.document = window.document;
   globalThis.location = window.location;
   globalThis.history = window.history;
-  globalThis.navigator = window.navigator;
+  // در Node ≥ 21 متغیر navigator روی globalThis فقط getter است و assignment خطا می‌دهد
+  try {
+    globalThis.navigator = window.navigator;
+  } catch {
+    Object.defineProperty(globalThis, 'navigator', {
+      value: window.navigator,
+      configurable: true,
+      writable: true,
+    });
+  }
   globalThis.HTMLElement = window.HTMLElement;
   globalThis.Element = window.Element;
   globalThis.Node = window.Node;

@@ -15,6 +15,8 @@ import {
   getUserById,
   sanitizeUser,
   ensureDatabaseReady,
+  verifyUserPassword,
+  hashUserPassword,
 } from '../storage/db-client.js';
 
 import {
@@ -295,15 +297,17 @@ export async function changePassword(userId, currentPassword, newPassword) {
       return { success: false, message: 'کاربر پیدا نشد.' };
     }
 
-    if (user.password !== String(currentPassword || '')) {
+    if (!(await verifyUserPassword(String(currentPassword || ''), user.password))) {
       return { success: false, message: 'رمز عبور فعلی اشتباه است.' };
     }
 
     const { updateUserInDatabase } = await import('../storage/db-client.js');
 
+    const hashedNewPassword = await hashUserPassword(String(newPassword));
+
     await updateUserInDatabase(userId, (currentUser) => ({
       ...currentUser,
-      password: String(newPassword),
+      password: hashedNewPassword,
     }));
 
     return { success: true };
